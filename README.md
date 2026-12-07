@@ -8,3 +8,17 @@ A zero-dependency Node.js network engineering toolkit and HTTP diagnostics servi
 npm test
 npm start
 ```
+
+---
+
+## API Endpoints
+
+- `GET /health` — Service health and uptime
+- `GET /api/cidr?cidr=10.20.0.0/24&ip=10.20.0.42` — IPv4 subnet breakdown & containment check
+
+## Container Usage
+
+```bash
+docker build -t netpulse-toolkit .
+docker run -p 4100:4100 netpulse-toolkit
+```
