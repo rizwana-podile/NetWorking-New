@@ -1,8 +1,32 @@
+const hits = new Map();
+
+function applySecurityHeaders(res) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+}
+
+function checkRateLimit(ip, max = 60, windowMs = 60000) {
+  const now = Date.now();
+  const recent = (hits.get(ip) || []).filter((ts) => now - ts < windowMs);
+  if (recent.length >= max) return false;
+  recent.push(now);
+  hits.set(ip, recent);
+  return true;
+}
+
 const http = require('http');
 const { parseCidr, ipInCidr } = require('./cidr');
 
 function createServer() {
   return http.createServer((req, res) => {
+    applySecurityHeaders(res);
+    const clientIp = (req.socket && req.socket.remoteAddress) || 'unknown';
+    if (!checkRateLimit(clientIp, Number(process.env.RATE_LIMIT_MAX || 120))) {
+      res.writeHead(429, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: false, message: 'Rate limit exceeded' }));
+      return;
+    }
     const url = new URL(req.url, 'http://localhost');
     if (req.method === 'GET' && url.pathname === '/health') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -35,4 +59,4 @@ if (require.main === module) {
   createServer().listen(port, () => console.log(`NetPulse listening on port ${port}`));
 }
 
-module.exports = { createServer };
+module.exports = { createServer, applySecurityHeaders, checkRateLimit };
